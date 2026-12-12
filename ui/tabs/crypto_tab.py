@@ -14,7 +14,6 @@ import os
 import hashlib
 import secrets
 import threading
-import time
 from base64 import b64encode
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, 
                              QLabel, QPushButton, QLineEdit, QCheckBox, QSpinBox,
@@ -82,7 +81,7 @@ class CryptoWorker(QObject):
             total_files = len(files_to_process)
             processed_files = 0
             
-            for file_path in files_to_process:
+            for file_index, file_path in enumerate(files_to_process):
                 if self.is_cancelled:
                     return False, "Operation cancelled by user"
                 
@@ -101,6 +100,11 @@ class CryptoWorker(QObject):
                 
                 # Encrypt file using plugin
                 try:
+                    if os.path.exists(output_file):
+                        raise FileExistsError(f"Output file already exists: {output_file}")
+                    progress_callback = self._file_progress_callback(
+                        file_index, total_files
+                    )
                     if self.params['use_password']:
                         # Use password-based encryption
                         plugin.encrypt_file(
@@ -108,8 +112,7 @@ class CryptoWorker(QObject):
                             output_filepath=output_file,
                             key=None,  # Will be derived from password
                             password=self.params['password'],
-                            progress_callback=None,
-                            iterations=100000,
+                            progress_callback=progress_callback,
                             compression="None",
                             integrity_check="None"
                         )
@@ -120,8 +123,7 @@ class CryptoWorker(QObject):
                             output_filepath=output_file,
                             key=self.params['key_file_path'],
                             password=None,
-                            progress_callback=None,
-                            iterations=100000,
+                            progress_callback=progress_callback,
                             compression="None",
                             integrity_check="None"
                         )
@@ -138,14 +140,13 @@ class CryptoWorker(QObject):
                         else:
                             os.remove(file_path)
                 except Exception as e:
+                    if self.is_cancelled:
+                        return False, "Operation cancelled by user"
                     return False, f"Failed to encrypt {file_name}: {str(e)}"
                 
                 processed_files += 1
                 progress = int((processed_files / total_files) * 100)
                 self.progress_updated.emit(progress)
-                
-                # Small delay to allow UI updates
-                time.sleep(0.01)
             
             return True, f"Successfully encrypted {processed_files} file(s)"
             
@@ -155,11 +156,9 @@ class CryptoWorker(QObject):
     def _perform_decryption(self):
         """Perform the decryption operation"""
         try:
-            # Get plugin
-            algorithm = self.params['algorithm']
-            plugin = self.plugin_manager.get_plugin(algorithm)
-            if not plugin:
-                return False, f"Plugin '{algorithm}' not found"
+            selected_plugin = self.plugin_manager.get_plugin(self.params['algorithm'])
+            if not selected_plugin:
+                return False, f"Plugin '{self.params['algorithm']}' not found"
             
             # Get input files
             input_path = self.params['input_path']
@@ -184,7 +183,7 @@ class CryptoWorker(QObject):
             total_files = len(files_to_process)
             processed_files = 0
             
-            for file_path in files_to_process:
+            for file_index, file_path in enumerate(files_to_process):
                 if self.is_cancelled:
                     return False, "Operation cancelled by user"
                 
@@ -210,6 +209,18 @@ class CryptoWorker(QObject):
                 
                 # Decrypt file using plugin
                 try:
+                    if hasattr(selected_plugin, 'get_file_algorithm'):
+                        algorithm = selected_plugin.get_file_algorithm(file_path)
+                    else:
+                        algorithm = self.params['algorithm']
+                    plugin = self.plugin_manager.get_plugin(algorithm)
+                    if not plugin:
+                        raise ValueError(f"Plugin '{algorithm}' is not available")
+                    if os.path.exists(output_file):
+                        raise FileExistsError(f"Output file already exists: {output_file}")
+                    progress_callback = self._file_progress_callback(
+                        file_index, total_files
+                    )
                     if self.params['use_password']:
                         # Use password-based decryption
                         plugin.decrypt_file(
@@ -217,8 +228,7 @@ class CryptoWorker(QObject):
                             output_filepath=output_file,
                             key=None,  # Will be derived from password
                             password=self.params['password'],
-                            progress_callback=None,
-                            iterations=100000,
+                            progress_callback=progress_callback,
                             decompression="None",
                             integrity_check="None"
                         )
@@ -229,8 +239,7 @@ class CryptoWorker(QObject):
                             output_filepath=output_file,
                             key=self.params['key_file_path'],
                             password=None,
-                            progress_callback=None,
-                            iterations=100000,
+                            progress_callback=progress_callback,
                             decompression="None",
                             integrity_check="None"
                         )
@@ -240,21 +249,32 @@ class CryptoWorker(QObject):
                         expected_checksum = self._read_checksum(checksum_file_path)
                         actual_checksum = self._calculate_sha256(output_file)
                         if actual_checksum != expected_checksum:
+                            os.remove(output_file)
                             return False, f"Integrity check failed for {file_name}"
                 except Exception as e:
+                    if self.is_cancelled:
+                        return False, "Operation cancelled by user"
                     return False, f"Failed to decrypt {file_name}: {str(e)}"
                 
                 processed_files += 1
                 progress = int((processed_files / total_files) * 100)
                 self.progress_updated.emit(progress)
-                
-                # Small delay to allow UI updates
-                time.sleep(0.01)
             
             return True, f"Successfully decrypted {processed_files} file(s)"
             
         except Exception as e:
             return False, f"Decryption failed: {str(e)}"
+
+    def _file_progress_callback(self, file_index, total_files):
+        def update_file_progress(file_percent):
+            if self.is_cancelled:
+                raise InterruptedError("Operation cancelled by user")
+            overall_percent = int(
+                ((file_index + file_percent / 100) / total_files) * 100
+            )
+            self.progress_updated.emit(overall_percent)
+
+        return update_file_progress
 
     @staticmethod
     def _calculate_sha256(file_path):
@@ -274,15 +294,24 @@ class CryptoWorker(QObject):
 
     @staticmethod
     def _secure_delete(file_path, passes):
-        size = os.path.getsize(file_path)
         with open(file_path, 'r+b') as target:
+            size = os.fstat(target.fileno()).st_size
             for _ in range(passes):
                 target.seek(0)
-                target.write(os.urandom(size))
+                remaining = size
+                while remaining:
+                    chunk = os.urandom(min(1024 * 1024, remaining))
+                    target.write(chunk)
+                    remaining -= len(chunk)
                 target.flush()
                 os.fsync(target.fileno())
             target.seek(0)
-            target.write(b'\0' * size)
+            remaining = size
+            zero_block = b'\0' * (1024 * 1024)
+            while remaining:
+                chunk_size = min(len(zero_block), remaining)
+                target.write(zero_block[:chunk_size])
+                remaining -= chunk_size
             target.flush()
             os.fsync(target.fileno())
         os.remove(file_path)

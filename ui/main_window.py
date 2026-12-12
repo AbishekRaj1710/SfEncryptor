@@ -33,14 +33,14 @@ from ui.tabs.about_tab import AboutTab
 logger = logging.getLogger(__name__)
 
 # Modern UI Theme
-THEME_PRIMARY_BG = "#f6f8f7"
-THEME_SECONDARY_BG = "#123b3a"
-THEME_FOREGROUND = "#183332"
-THEME_ACCENT = "#e07a5f"
-THEME_ACCENT_DARK = "#bd5c45"
-THEME_BORDER = "#dce5e2"
+THEME_PRIMARY_BG = "#f4f6fb"
+THEME_SECONDARY_BG = "#101a2e"
+THEME_FOREGROUND = "#172033"
+THEME_ACCENT = "#4f46e5"
+THEME_ACCENT_DARK = "#4338ca"
+THEME_BORDER = "#e4e8f0"
 THEME_CARD_BG = "#ffffff"
-THEME_MUTED = "#607d7a"
+THEME_MUTED = "#697386"
 
 MODERN_STYLESHEET = f"""
     QWidget {{
@@ -59,7 +59,7 @@ MODERN_STYLESHEET = f"""
         background-color: {THEME_PRIMARY_BG};
     }}
     #Sidebar {{
-        background-color: #123b3a;
+        background-color: {THEME_SECONDARY_BG};
         border: none;
         padding: 12px;
     }}
@@ -74,13 +74,13 @@ MODERN_STYLESHEET = f"""
         padding: 2px 0 8px;
     }}
     #BrandSubtitle {{
-        color: #a9c4bd;
+        color: #aeb9ce;
         background-color: transparent;
         font-size: 8pt;
         font-weight: 600;
     }}
     #SectionLabel {{
-        color: #82a59d;
+        color: #91a0b9;
         background-color: transparent;
         font-size: 8pt;
         font-weight: 700;
@@ -93,11 +93,11 @@ MODERN_STYLESHEET = f"""
         text-align: left;
         border-radius: 6px;
         font-weight: 500;
-        color: #c5d9d3;
+        color: #c5cede;
         font-size: 10pt;
     }}
     #NavButton:hover {{
-        background-color: #1d4c49;
+        background-color: #202b42;
         color: #ffffff;
     }}
     #NavButton:checked {{
@@ -200,7 +200,7 @@ MODERN_STYLESHEET = f"""
         border-radius: 4px;
     }}
     QListWidget::item:selected {{
-        background-color: #f7d8cf;
+        background-color: #e4e7ff;
         color: {THEME_FOREGROUND};
     }}
     QProgressBar {{
@@ -288,7 +288,7 @@ class MainWindow(QMainWindow):
     def setup_ui(self):
         """Set up the main user interface."""
         # Set window properties
-        self.setWindowTitle("SF-Encryptor v3.0.0 - Secure File Encryption")
+        self.setWindowTitle("SF-Encryptor v3.1.0 - Secure File Encryption")
         self.setMinimumSize(1200, 800)
         self.resize(1400, 900)
         
@@ -476,7 +476,7 @@ class MainWindow(QMainWindow):
         
         # Add stretch to push buttons to top
         self.sidebar_layout.addStretch()
-        footer = QLabel("SF Encryptor 3.0\nSecure by design")
+        footer = QLabel("SF Encryptor 3.1\nSecure by design")
         footer.setObjectName("SidebarFooter")
         self.sidebar_layout.addWidget(footer)
     

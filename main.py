@@ -30,7 +30,7 @@ from utils.localization import LocalizationManager
 
 # Application constants
 APP_NAME = "SF-Encryptor"
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
 DEVELOPER_NAME = "Surya B"
 DEVELOPER_EMAIL = "sfencryptor@gmail.com"
 GITHUB_URL = "https://sfencryptor.dev/"
@@ -44,7 +44,8 @@ def main():
     app.setOrganizationName(DEVELOPER_NAME)
 
     splash = None
-    welcome_path = os.path.join(PROJECT_ROOT, "assets", "Sf_encryptor_welcome.bmp")
+    resource_root = getattr(sys, "_MEIPASS", PROJECT_ROOT)
+    welcome_path = os.path.join(resource_root, "assets", "Sf_encryptor_welcome.bmp")
     if os.path.exists(welcome_path):
         welcome_pixmap = QPixmap(welcome_path)
         if not welcome_pixmap.isNull():
@@ -64,7 +65,7 @@ def main():
             app.processEvents()
     
     # Setup application directories and logging
-    setup_directories()
+    directories = setup_directories()
     logger = setup_logging(APP_NAME)
     
     logger.info(f"Starting {APP_NAME} v{APP_VERSION}")
@@ -77,7 +78,9 @@ def main():
         
         # Initialize core components
         localization_manager = LocalizationManager()
-        key_manager = KeyManager()
+        key_manager = KeyManager(
+            os.path.join(directories["keys"], "key_store.json")
+        )
         
         # Load application settings
         from utils.helpers import load_settings

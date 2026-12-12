@@ -12,12 +12,14 @@ import os
 import sys
 import json
 import logging
+import shutil
 from logging.handlers import RotatingFileHandler
 from datetime import datetime
 
 # Application constants
-APP_NAME = "SF FileManager"
-APP_VERSION = "1.3.0.0"
+APP_NAME = "SF-Encryptor"
+APP_VERSION = "3.1.0"
+LEGACY_APP_NAME = "SF FileManager"
 
 def setup_directories():
     """
@@ -26,26 +28,37 @@ def setup_directories():
     Returns:
         dict: Dictionary containing directory paths
     """
-    # Determine base directory for PyInstaller compatibility
+    # Keep packaged resources separate from writable application data.
     if getattr(sys, 'frozen', False):
         base_dir = sys._MEIPASS
+        app_root = os.path.dirname(sys.executable)
     else:
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        app_root = base_dir
     
-    # OS-specific application data directory
-    if sys.platform == "win32":
-        app_data_base = os.environ.get("LOCALAPPDATA", 
-                                      os.path.join(os.path.expanduser("~"), "AppData", "Local"))
-    elif sys.platform == "darwin":
-        app_data_base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    portable_mode = os.path.isfile(os.path.join(app_root, "portable.flag"))
+    if portable_mode:
+        app_specific_dir = os.path.join(app_root, "data")
     else:
-        app_data_base = os.environ.get("XDG_DATA_HOME", 
-                                      os.path.join(os.path.expanduser("~"), ".local", "share"))
+        if sys.platform == "win32":
+            app_data_base = os.environ.get(
+                "LOCALAPPDATA",
+                os.path.join(os.path.expanduser("~"), "AppData", "Local"),
+            )
+        elif sys.platform == "darwin":
+            app_data_base = os.path.join(
+                os.path.expanduser("~"), "Library", "Application Support"
+            )
+        else:
+            app_data_base = os.environ.get(
+                "XDG_DATA_HOME",
+                os.path.join(os.path.expanduser("~"), ".local", "share"),
+            )
+        app_specific_dir = os.path.join(app_data_base, APP_NAME)
     
-    # Create directory structure
-    app_specific_dir = os.path.join(app_data_base, APP_NAME)
     directories = {
         'base': base_dir,
+        'app_root': app_root,
         'app_data': app_specific_dir,
         'logs': os.path.join(app_specific_dir, "logs"),
         'settings': app_specific_dir,
@@ -55,10 +68,31 @@ def setup_directories():
         'assets': os.path.join(base_dir, "assets")
     }
     
-    # Create directories if they don't exist
-    for dir_path in directories.values():
-        if dir_path:
-            os.makedirs(dir_path, exist_ok=True)
+    for name in ('app_data', 'logs', 'settings', 'languages', 'keys'):
+        os.makedirs(directories[name], exist_ok=True)
+
+    if not portable_mode:
+        legacy_dir = os.path.join(app_data_base, LEGACY_APP_NAME)
+        migrations = (
+            (
+                os.path.join(legacy_dir, "settings.json"),
+                os.path.join(app_specific_dir, "settings.json"),
+            ),
+            (
+                os.path.join(legacy_dir, "keys", "key_store.json"),
+                os.path.join(app_specific_dir, "keys", "key_store.json"),
+            ),
+        )
+        for source, destination in migrations:
+            if os.path.isfile(source) and not os.path.exists(destination):
+                try:
+                    shutil.copy2(source, destination)
+                except OSError:
+                    logging.warning(
+                        "Could not migrate application data from %s",
+                        source,
+                        exc_info=True,
+                    )
     
     return directories
 
@@ -83,14 +117,15 @@ def setup_logging(app_name=APP_NAME, log_level=logging.INFO):
     # Clear existing handlers
     logger.handlers.clear()
     
-    # Console handler
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_formatter = logging.Formatter(
-        '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
-    console_handler.setFormatter(console_formatter)
-    logger.addHandler(console_handler)
+    console_stream = sys.stdout or sys.__stdout__
+    if console_stream is not None:
+        console_handler = logging.StreamHandler(console_stream)
+        console_formatter = logging.Formatter(
+            '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+            datefmt='%Y-%m-%d %H:%M:%S'
+        )
+        console_handler.setFormatter(console_formatter)
+        logger.addHandler(console_handler)
     
     # File handler with rotation
     try:

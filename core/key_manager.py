@@ -8,10 +8,10 @@ This module provides the KeyManager class which is responsible for:
 """
 
 import os
-import sys
 import json
 import logging
 from datetime import datetime
+from utils.helpers import setup_directories
 
 logger = logging.getLogger(__name__)
 
@@ -28,23 +28,9 @@ class KeyManager:
         if key_store_file:
             self.key_store_file = key_store_file
         else:
-            # Default key store location
-            if os.name == 'nt':  # Windows
-                app_data_dir = os.environ.get("LOCALAPPDATA", 
-                                            os.path.join(os.path.expanduser("~"), "AppData", "Local"))
-            elif os.name == 'posix':  # Unix-like (Linux, macOS)
-                if sys.platform == "darwin":  # macOS
-                    app_data_dir = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
-                else:  # Linux
-                    app_data_dir = os.environ.get("XDG_DATA_HOME", 
-                                                os.path.join(os.path.expanduser("~"), ".local", "share"))
-            else:
-                app_data_dir = os.path.expanduser("~")
-            
-            app_specific_dir = os.path.join(app_data_dir, "SF FileManager")
-            keys_dir = os.path.join(app_specific_dir, "keys")
-            os.makedirs(keys_dir, exist_ok=True)
-            self.key_store_file = os.path.join(keys_dir, "key_store.json")
+            self.key_store_file = os.path.join(
+                setup_directories()["keys"], "key_store.json"
+            )
         
         self.keys = self._load_keys()
     

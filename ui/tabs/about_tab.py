@@ -96,7 +96,7 @@ class AboutTab(QWidget):
         app_title = QLabel("SF-Encryptor")
         app_title.setStyleSheet("font-size: 24px; font-weight: bold; color: #2563eb;")
         
-        app_version = QLabel("Version 3.0.0")
+        app_version = QLabel("Version 3.1.0")
         app_version.setStyleSheet("font-size: 14px; color: #666;")
         
         app_tagline = QLabel("Secure File Encryption & Management Tool")
@@ -114,9 +114,8 @@ class AboutTab(QWidget):
         # Application description
         description = QLabel(
             "SF-Encryptor is a powerful and user-friendly file encryption tool that provides "
-            "military-grade encryption for your sensitive files and folders. With support for "
-            "multiple encryption algorithms including AES-256, ChaCha20-Poly1305, and Fernet, "
-            "you can secure your data with confidence."
+            "authenticated file encryption for your sensitive files and folders. It supports "
+            "AES-GCM and ChaCha20-Poly1305, password-based key derivation, and batch workflows."
         )
         description.setWordWrap(True)
         description.setStyleSheet("font-size: 11px; line-height: 1.4; margin: 10px 0;")
@@ -124,7 +123,7 @@ class AboutTab(QWidget):
         # Application features
         features_text = """
 Key Features:
-• Multiple encryption algorithms (AES-256, ChaCha20-Poly1305, Fernet)
+• Authenticated AES-GCM and ChaCha20-Poly1305 encryption
 • Secure key generation and management
 • Plugin-based architecture for extensibility
 • Batch file and folder encryption/decryption
