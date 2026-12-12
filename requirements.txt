@@ -1,2 +1,2 @@
 PyQt6>=6.8,<7
-cryptography>=44,<47
+cryptography>=51.0.1,<52
