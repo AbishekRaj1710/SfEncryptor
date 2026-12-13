@@ -1,6 +1,7 @@
 import os
 
 from utils import helpers
+from core.key_manager import KeyManager
 
 
 def test_portable_data_stays_beside_executable(monkeypatch, tmp_path):
@@ -42,3 +43,22 @@ def test_existing_settings_and_key_index_are_migrated(monkeypatch, tmp_path):
     assert (data_home / "SF-Encryptor" / "keys" / "key_store.json").read_text(
         encoding="utf-8"
     ) == "[]"
+
+
+def test_key_manager_records_the_actual_key_file_path(tmp_path):
+    key_file = tmp_path / "generated.key"
+    key_file.write_text("base64-key", encoding="ascii")
+    key_store = tmp_path / "key_store.json"
+    manager = KeyManager(str(key_store))
+
+    manager.add_key(
+        name=key_file.name,
+        key_type="AES-256-GCM",
+        path=str(key_file),
+        metadata={"key_format": "base64"},
+    )
+
+    stored_key = manager.get_key_by_name(key_file.name)
+    assert stored_key["path"] == str(key_file)
+    assert stored_key["type"] == "AES-256-GCM"
+    assert stored_key["metadata"]["key_format"] == "base64"

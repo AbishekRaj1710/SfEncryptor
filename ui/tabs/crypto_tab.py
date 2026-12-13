@@ -13,13 +13,12 @@ for both encryption and decryption tabs. It includes:
 import os
 import hashlib
 import secrets
-import threading
 from base64 import b64encode
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, 
                              QLabel, QPushButton, QLineEdit, QCheckBox, QSpinBox,
                              QRadioButton, QButtonGroup, QProgressBar, QComboBox,
                              QFileDialog, QMessageBox, QScrollArea, QFrame, QGroupBox)
-from PyQt6.QtCore import Qt, pyqtSignal, QObject
+from PyQt6.QtCore import Qt, pyqtSignal, QObject, QThread
 from PyQt6.QtGui import QIcon
 from utils.drag_drop_widgets import DragDropLineEdit
 
@@ -367,7 +366,9 @@ class CryptoTab(QWidget):
         self.input_path_entry.setPlaceholderText("Select files or folders to process...")
         self.input_path_entry.setMinimumHeight(35)
         
-        self.output_path_entry = DragDropLineEdit()
+        self.output_path_entry = DragDropLineEdit(
+            accept_files=False, accept_folders=True
+        )
         self.output_path_entry.setPlaceholderText("Select output destination...")
         self.output_path_entry.setMinimumHeight(35)
         
@@ -457,7 +458,9 @@ class CryptoTab(QWidget):
         
         # Key file input
         self.key_file_label = QLabel("Key File Path:")
-        self.key_file_path_entry = DragDropLineEdit()
+        self.key_file_path_entry = DragDropLineEdit(
+            accept_files=True, accept_folders=False
+        )
         self.key_file_path_entry.setReadOnly(True)
         self.key_file_path_entry.setMinimumHeight(35)
         self.key_file_path_entry.setPlaceholderText("Select or drag a key file...")
@@ -807,7 +810,7 @@ class CryptoTab(QWidget):
             "All Files (*.*)"
         )
         if file_path:
-            self.input_path_entry.setText(file_path)
+            self._set_input_path(file_path)
 
     def browse_input_folder(self):
         """Browse for input folder"""
@@ -816,7 +819,7 @@ class CryptoTab(QWidget):
             "Select Folder to Process"
         )
         if folder_path:
-            self.input_path_entry.setText(folder_path)
+            self._set_input_path(folder_path)
 
     def browse_output(self):
         """Browse for output folder"""
@@ -840,15 +843,31 @@ class CryptoTab(QWidget):
 
     def on_file_dropped(self, file_path):
         """Handle dropped file"""
-        self.input_path_entry.setText(file_path)
+        self._set_input_path(file_path)
 
     def on_folder_dropped(self, folder_path):
         """Handle dropped folder"""
-        self.input_path_entry.setText(folder_path)
+        self._set_input_path(folder_path)
 
     def on_key_file_dropped(self, file_path):
         """Handle dropped key file"""
         self.key_file_path_entry.setText(file_path)
+
+    def _set_input_path(self, path):
+        """Select an input path and provide a useful default output location."""
+        self.input_path_entry.setText(path)
+        if self.output_path_entry.text().strip():
+            return
+
+        default_output = self.app_settings.get("default_output_folder", "")
+        if default_output and os.path.isdir(default_output):
+            self.output_path_entry.setText(default_output)
+            return
+
+        if os.path.isdir(path):
+            self.output_path_entry.setText(os.path.join(path, "SF-Encryptor"))
+        else:
+            self.output_path_entry.setText(os.path.join(os.path.dirname(path), "SF-Encryptor"))
 
     def start_operation(self):
         """Start encryption/decryption operation with real functionality"""
@@ -914,14 +933,19 @@ class CryptoTab(QWidget):
             'shredding_passes': self.secure_shredding_passes_spinbox.value() if self.is_encrypt_mode else 0
         }
         
-        # Create worker and thread
+        # Run the operation on a Qt worker thread so signals are delivered safely
+        # to the UI and exceptions cannot terminate the application.
         self.worker = CryptoWorker(self.plugin_manager, operation_params)
-        self.thread = threading.Thread(target=self.worker.run)
+        self.thread = QThread(self)
+        self.worker.moveToThread(self.thread)
         
         # Connect signals
         self.worker.progress_updated.connect(self.progress_bar.setValue)
         self.worker.status_updated.connect(self.update_status)
         self.worker.operation_completed.connect(self.on_operation_completed)
+        self.thread.started.connect(self.worker.run)
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
         
         # Start the operation
         self.thread.start()
@@ -938,6 +962,10 @@ class CryptoTab(QWidget):
     
     def on_operation_completed(self, success, message):
         """Handle completion of the operation"""
+        thread = self.thread
+        if thread is not None and thread.isRunning():
+            thread.quit()
+
         # Re-enable UI
         operation = "Encrypt Files" if self.is_encrypt_mode else "Decrypt Files"
         self.action_button.setText(operation)

@@ -43,6 +43,26 @@ def main():
     app.setApplicationVersion(APP_VERSION)
     app.setOrganizationName(DEVELOPER_NAME)
 
+    def handle_unhandled_exception(exc_type, exc_value, exc_traceback):
+        if issubclass(exc_type, KeyboardInterrupt):
+            sys.__excepthook__(exc_type, exc_value, exc_traceback)
+            return
+        logger = logging.getLogger(APP_NAME)
+        logger.critical(
+            "Unhandled application error",
+            exc_info=(exc_type, exc_value, exc_traceback),
+        )
+        if QApplication.instance() is not None:
+            from PyQt6.QtWidgets import QMessageBox
+            QMessageBox.critical(
+                None,
+                "Unexpected Error",
+                "SF-Encryptor encountered an unexpected error. "
+                "The details were written to the application log.",
+            )
+
+    sys.excepthook = handle_unhandled_exception
+
     splash = None
     resource_root = getattr(sys, "_MEIPASS", PROJECT_ROOT)
     welcome_path = os.path.join(resource_root, "assets", "Sf_encryptor_welcome.bmp")
@@ -119,6 +139,14 @@ def main():
         
     except Exception as e:
         logger.error(f"Fatal error during application startup: {e}", exc_info=True)
+        if splash:
+            splash.close()
+        from PyQt6.QtWidgets import QMessageBox
+        QMessageBox.critical(
+            None,
+            "Startup Error",
+            f"SF-Encryptor could not start.\n\n{e}",
+        )
         return 1
 
 if __name__ == "__main__":

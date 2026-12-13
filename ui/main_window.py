@@ -289,8 +289,8 @@ class MainWindow(QMainWindow):
         """Set up the main user interface."""
         # Set window properties
         self.setWindowTitle("SF-Encryptor v3.1.0 - Secure File Encryption")
-        self.setMinimumSize(1200, 800)
-        self.resize(1400, 900)
+        self.setMinimumSize(980, 680)
+        self.resize(1280, 820)
         
         # Set application icon
         icon_path = get_app_icon_path()
@@ -308,7 +308,7 @@ class MainWindow(QMainWindow):
         # Create sidebar
         self.sidebar_widget = QWidget()
         self.sidebar_widget.setObjectName("Sidebar")
-        self.sidebar_widget.setFixedWidth(270)
+        self.sidebar_widget.setFixedWidth(250)
         
         self.sidebar_layout = QVBoxLayout(self.sidebar_widget)
         self.sidebar_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -551,15 +551,15 @@ class MainWindow(QMainWindow):
                 min_width = 1200
                 min_height = 800
             elif screen_width >= 1366 and screen_height >= 768:
-                window_width = min(1200, int(screen_width * 0.8))
-                window_height = min(800, int(screen_height * 0.8))
-                min_width = 1000
-                min_height = 700
+                window_width = min(1280, int(screen_width * 0.86))
+                window_height = min(820, int(screen_height * 0.86))
+                min_width = 980
+                min_height = 680
             else:
-                window_width = min(1000, int(screen_width * 0.9))
-                window_height = min(700, int(screen_height * 0.9))
-                min_width = 800
-                min_height = 600
+                window_width = min(980, int(screen_width * 0.94))
+                window_height = min(680, int(screen_height * 0.94))
+                min_width = 760
+                min_height = 560
             
             self.setMinimumSize(min_width, min_height)
             self.resize(window_width, window_height)

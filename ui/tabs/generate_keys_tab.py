@@ -321,7 +321,7 @@ class GenerateKeysTab(QWidget):
             
             plugin = self.plugin_manager.get_plugin(algo_name)
             if plugin:
-                key_length = getattr(plugin, 'key_length', 256)
+                key_length = getattr(plugin, 'key_length_bits', 256)
                 key_bytes = key_length // 8
                 
                 # Update info label with key details
@@ -429,16 +429,7 @@ class GenerateKeysTab(QWidget):
                 self.main_window.show_status_message("Generating cryptographic key...", 0)
             
             # Get key length from plugin manager
-            try:
-                key_length_bits = self.plugin_manager.get_plugin_key_length(algo_name)
-            except:
-                # Default key lengths for common algorithms
-                key_length_map = {
-                    'AES': 256,
-                    'ChaCha20-Poly1305': 256,
-                    'Fernet': 256
-                }
-                key_length_bits = key_length_map.get(algo_name, 256)
+            key_length_bits = self.plugin_manager.get_plugin_key_length(algo_name)
             
             key_length_bytes = key_length_bits // 8
             
@@ -625,13 +616,19 @@ class GenerateKeysTab(QWidget):
                 try:
                     self.key_manager.add_key(
                         name=os.path.basename(file_path),
-                        algorithm=algo_name,
-                        key_data=self.symmetric_key_b64,
-                        file_path=file_path
+                        key_type=algo_name,
+                        path=file_path,
+                        metadata={
+                            "key_format": "base64",
+                            "key_length_bits": self.plugin_manager.get_plugin_key_length(algo_name),
+                        },
                     )
                 except Exception as key_mgr_error:
-                    # Key manager error shouldn't stop the save
-                    print(f"Warning: Could not add key to key manager: {key_mgr_error}")
+                    if hasattr(self.main_window, "log_message"):
+                        self.main_window.log_message(
+                            "WARNING",
+                            f"Could not add saved key to key manager: {key_mgr_error}",
+                        )
             
             QMessageBox.information(
                 self, 
